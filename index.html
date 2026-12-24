@@ -228,6 +228,7 @@ var angka=function(n){return n===null||n===''||n===undefined?'-':String(n).repla
 function simpanLokal(k,v){try{v===null?localStorage.removeItem('ltka_'+k):localStorage.setItem('ltka_'+k,JSON.stringify(v))}catch(e){}}
 function ambilLokal(k){try{return JSON.parse(localStorage.getItem('ltka_'+k))}catch(e){return null}}
 var alat=ambilLokal('alat');if(!alat){alat=Math.random().toString(36).slice(2,12)+Date.now().toString(36);simpanLokal('alat',alat)}
+function jenisGawai(){var u=navigator.userAgent;if(/iPad|Tablet/i.test(u)||(/Android/i.test(u)&&!/Mobile/i.test(u))||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return 'Tablet';return /Mobi|iPhone|Android/i.test(u)?'Ponsel':'Laptop atau komputer'}
 var tKabar;function kabar(t,ms){var k=$('#kabar');k.textContent=t;k.hidden=false;clearTimeout(tKabar);tKabar=setTimeout(function(){k.hidden=true},ms||4000)}
 function rapikan(t){t=esc(t);t=t.replace(/\{(?:(\d+) )?(\d+)\/(\d+)\}/g,function(m,a,b,c){return '<span class="pc" role="img" aria-label="'+(a?a+' ':'')+b+' per '+c+'">'+(a?'<span>'+a+'</span>':'')+'<span class="pf"><span>'+b+'</span><span>'+c+'</span></span></span>'});return t.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>')}
 
@@ -304,7 +305,7 @@ function layarMasuk(pesan){siapkanUnduhan();
     e.preventDefault();var f=e.target,t=$('button',f),s=$('.salah',f);s.textContent='';sibuk(t,true);
     try{
       if(!window.PRATINJAU&&!/^https:/.test(ALAMAT_SERVER)&&!/^http:\/\/(localhost|127)/.test(ALAMAT_SERVER))throw new Error('Alamat server belum dipasang oleh guru.');
-      var h=await panggil('masuk',{absen:f.absen.value.trim(),pin:f.pin.value.trim(),alat:alat},3);
+      var h=await panggil('masuk',{absen:f.absen.value.trim(),pin:f.pin.value.trim(),alat:alat,gawai:jenisGawai()},3);
       await bukaPaket(h.buka);S.karcis=h.karcis;S.data=h;S.mapel=null;beranda();
     }catch(x){s.textContent=x.message;sibuk(t,false)}
   };
@@ -627,10 +628,10 @@ async function guruMuat(gambarUlang){
   catch(x){if(x.kode==='masuk')guruMasuk(x.message);else if(gambarUlang)throw x;else kabar(x.message)}finally{g.muat=false}
 }
 function guruGambar(){
-  var g=S.guru,T=[['pantau','Pantau dan reset'],['nilai','Nilai'],['butir','Analisis butir'],['atur','Pengaturan']];
+  var g=S.guru,T=[['pantau','Pantau dan reset'],['nilai','Nilai'],['murid','Murid'],['butir','Analisis butir'],['atur','Pengaturan']];
   app.onclick=null;
   if(!$('#gt')){app.innerHTML='<header class="atas">'+LOGO+'<button class="tb k kecil" id="klr">Keluar</button></header><div class="wadah" style="max-width:90rem"><h1>Tampilan guru</h1><div class="tab" role="tablist">'+T.map(function(t){return '<button role="tab" data-t="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div><div id="gt"></div></div>';$('#klr').onclick=function(){S.guru=null;guruMasuk()};$$('[data-t]').forEach(function(b){b.onclick=function(){g.tab=b.dataset.t;guruGambar()}});clearInterval(S.tGuru);S.tGuru=setInterval(function(){if(S.guru&&S.guru.tab==='pantau'&&!document.hidden)guruMuat()},15000)}
-  $$('[data-t]').forEach(function(b){b.setAttribute('aria-selected',b.dataset.t===g.tab)});({pantau:gPantau,nilai:gNilai,butir:gButir,atur:gAtur})[g.tab]();
+  $$('[data-t]').forEach(function(b){b.setAttribute('aria-selected',b.dataset.t===g.tab)});({pantau:gPantau,nilai:gNilai,murid:gMurid,butir:gButir,atur:gAtur})[g.tab]();
 }
 function pilihPaket(v){return S.guru.d.paket.map(function(p){return '<option value="'+p.kode+'"'+(p.kode===v?' selected':'')+'>'+(p.kode.length>1?(p.kode[0]==='B'?'BI: ':'MTK: '):'')+esc(p.nama)+'</option>'}).join('')}
 async function tindak(isi,pesan){try{var h=await panggil('guruTindak',Object.assign({karcis:S.guru.k},isi));kabar(pesan.replace('#',h.jumlah));await guruMuat(true)}catch(x){kabar(x.message)}}
@@ -661,6 +662,22 @@ async function gButir(){
       return '<tr><td class="n">'+b.no+'</td><td style="min-width:16rem">'+esc(b.indikator)+'</td><td class="n">'+b.benar+'</td><td class="n">'+angka(b.p)+'<br>'+b.tk+'</td><td class="n">'+angka(b.d)+'<br>'+b.db+'</td><td class="n">'+angka(b.r)+'</td><td style="min-width:14rem">'+s+(b.kosong?'<br>Kosong '+b.kosong:'')+'</td></tr>'}).join('')+'</tbody></table></div>';
     $('#gm').onchange=function(){g.mapel=this.value;gButir()};$('#gj').onchange=function(){g.jujur=!!this.value;gButir()};
   }catch(x){if(x.kode==='masuk')guruMasuk(x.message);else e.innerHTML='<p class="salah">'+esc(x.message)+'</p>'}
+}
+/* riwayat masuk dan reset semua pekerjaan untuk satu murid */
+function tanggal(t){var d=new Date(t+7*3600000),z=function(n){return ('0'+n).slice(-2)};return ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][d.getUTCDay()]+', '+d.getUTCDate()+' '+['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][d.getUTCMonth()]+' '+d.getUTCFullYear()+', pukul '+z(d.getUTCHours())+'.'+z(d.getUTCMinutes())+' WIB'}
+async function gMurid(){
+  var g=S.guru,d=g.d,e=$('#gt');if(!g.mr)e.innerHTML='<p class="info">Memuat riwayat masuk...</p>';
+  try{g.mr=(await panggil('guruMurid',{karcis:g.k},3)).masuk}catch(x){if(x.kode==='masuk')return guruMasuk(x.message);if(S.guru===g&&g.tab==='murid')e.innerHTML='<p class="info">'+esc(x.kode==='aksi'?'Code.gs di Apps Script masih versi lama. Tempel Code.gs yang baru, lalu terbitkan Versi baru.':x.message)+'</p>';return}
+  if(S.guru!==g||g.tab!=='murid')return;
+  var pk={};d.progres.forEach(function(x){(pk[x.a]=pk[x.a]||{s:0,m:0})[x.s==='selesai'?'s':'m']++});
+  e.innerHTML='<div class="alat"><button class="tb k" id="ms">Segarkan</button><span class="info" style="margin:0;flex:1 1 20rem">Setiap kali murid masuk dengan PIN, waktunya dicatat. Catatan dimulai sejak fitur ini dipasang. Data lengkapnya ada di lembar Riwayat Masuk.</span></div><div class="gul"><table><thead><tr><th class="n">Absen</th><th>Nama</th><th class="n">Masuk</th><th>Terakhir masuk</th><th>Pekerjaan</th><th>Tindakan</th></tr></thead><tbody>'+d.siswa.map(function(s){var m=g.mr[s.absen],k=pk[s.absen];
+    return '<tr><td class="n">'+s.absen+'</td><td>'+esc(s.nama)+'</td><td class="n">'+(m?m.n+' kali':'0')+'</td><td>'+(m?tanggal(m.d[0][0])+'<br><small>'+esc(m.d[0][1])+'</small>':'Belum pernah masuk')+'</td><td>'+(k?[k.s?k.s+' selesai':'',k.m?k.m+' sedang dikerjakan':''].filter(String).join(', '):'Belum ada')+'</td><td><div class="kn"><button class="tb k kecil" data-lm="'+s.absen+'"'+(m?'':' disabled')+'>Lihat riwayat</button><button class="tb bahaya k kecil" data-ra="'+s.absen+'">Reset semua</button></div></td></tr>'}).join('')+'</tbody></table></div>';
+  var nm=function(a){return judul(d.siswa.find(function(s){return s.absen===+a}).nama)};
+  $('#ms').onclick=async function(){sibuk(this,true);try{await guruMuat(true)}catch(x){kabar(x.message);gMurid()}};
+  $$('[data-lm]').forEach(function(b){b.onclick=function(){var m=g.mr[b.dataset.lm];dialog('<h2>Riwayat masuk '+esc(nm(b.dataset.lm))+'</h2><p>Masuk '+m.n+' kali.'+(m.n>m.d.length?' Yang tampil '+m.d.length+' terbaru.':'')+'</p><div class="gul" style="max-height:50vh;margin-top:.75rem"><table><thead><tr><th class="n">No.</th><th>Hari, tanggal, dan waktu</th><th>Gawai</th></tr></thead><tbody>'+m.d.map(function(x,i){return '<tr><td class="n">'+(m.n-i)+'</td><td>'+tanggal(x[0])+'</td><td>'+esc(x[1])+'</td></tr>'}).join('')+'</tbody></table></div><div class="aks"><button class="tb" data-tutup>Tutup</button></div>')}});
+  $$('[data-ra]').forEach(function(b){b.onclick=function(){var a=+b.dataset.ra;dialog('<h2>Reset semua pekerjaan '+esc(nm(a))+'?</h2><p>Semua paket Bahasa Indonesia dan Matematika milik murid ini dikosongkan, termasuk yang sedang dikerjakan. Murid dapat mulai lagi dari awal.</p><label style="display:flex;gap:.65rem;align-items:flex-start;margin-top:1rem;font-weight:400"><input type="checkbox" id="hp" style="width:1.4rem;height:1.4rem;min-height:0;flex:none;margin:.1rem 0 0"><span><b>Hapus juga nilainya</b> dari lembar Rekap Nilai dan Riwayat. Cocok untuk data uji coba.</span></label><p class="info" id="kr" style="margin:.75rem 0 0"></p><div class="aks"><button class="tb k" data-tutup>Batal</button><button class="tb bahaya" id="y">Reset semua</button></div>',function(q){
+    var ket=function(){var h=$('#hp',q).checked;$('#kr',q).textContent=h?'Nilai yang dihapus tidak dapat dikembalikan dari aplikasi. Riwayat masuk tetap tersimpan.':'Nilai lama tetap tersimpan di lembar Rekap Nilai dan Riwayat.';$('#y',q).textContent=h?'Reset dan hapus nilai':'Reset semua'};ket();$('#hp',q).onchange=ket;
+    $('#y',q).onclick=async function(){var h=$('#hp',q).checked,t=this;sibuk(t,true);try{var r=await panggil('guruTindak',{karcis:g.k,tindak:'resetSemua',absen:a,hapus:h});q.tutup();kabar(r.hapus===undefined?'Code.gs masih versi lama, jadi belum ada yang direset.':r.jumlah+' paket '+nm(a)+' sudah direset'+(h?', '+r.hapus+' nilai dihapus dari Riwayat':'')+'.',6000);await guruMuat(true)}catch(x){kabar(x.message);sibuk(t,false)}}})}});
 }
 function gAtur(){
   var g=S.guru,d=g.d,tb=function(l){return '<div class="gul"><table><thead><tr><th>Paket</th><th class="n">Soal</th><th>Durasi (menit)</th><th>Dapat dikerjakan</th><th>Pembahasan</th><th>Murid boleh mengulang</th></tr></thead><tbody>'+l.map(function(p){return '<tr><td style="min-width:16rem">'+(p.kode[0]==='B'?'BI: ':'MTK: ')+esc(p.nama)+'</td><td class="n">'+p.jumlah+'</td><td><input type="number" min="1" max="240" value="'+p.durasi+'" data-d="'+p.kode+'" style="width:6rem" aria-label="Durasi '+esc(p.nama)+'"></td><td><button class="tb '+(p.buka?'':'k')+' kecil" data-o="'+p.kode+'">'+(p.buka?'Dibuka':'Ditutup')+'</button></td><td><button class="tb '+(p.bahas?'':'k')+' kecil" data-h="'+p.kode+'">'+(p.bahas?'Ditampilkan':'Disembunyikan')+'</button></td><td><button class="tb '+(p.ulang?'':'k')+' kecil" data-u="'+p.kode+'">'+(p.ulang?'Boleh':'Tidak')+'</button></td></tr>'}).join('')+'</tbody></table></div>'},L=d.paket.filter(function(p){return p.kode.length===1}),R=d.paket.filter(function(p){return p.kode.length>1});
